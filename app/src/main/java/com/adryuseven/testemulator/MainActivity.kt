@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
@@ -43,14 +44,30 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,11 +101,360 @@ class MainActivity : ComponentActivity() {
                 //MyLazyHorizontalGrid()
                 //MyCard()
                 //MyElevatedCard()
-                MyOutlinedCard()
+                //MyOutlinedCard()
+
+                // ==== STATE MANAGEMENT ====
+                //RememberExample()
+                //RememberSaveableExample()
+                //MyScreen()
+                //MyScreen2()
+                //CounterScreen()
+                //MyDerivedState()
+                //MyMutableStateListOf()
+                //MyMutableStateListOfSaver()
+                UserListScreen()
             }
         }
     }
 }
+
+// ==== STATE MANAGEMENT ====
+@Composable
+fun RememberExample() {
+    // remember: mantener el estado entre Recomposiciones
+    var count by remember { mutableIntStateOf(0) }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "Contador: $count",
+            style = MaterialTheme.typography.bodyLarge
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(
+            onClick = { count++ }
+        ) {
+            Text(text = "Incrementar")
+        }
+    }
+    /*
+    * cuándo utilizar Remember?
+    *
+    * Podemos utilizarlo cuando queremos que un valor se mantenga dentro de una recomposición.
+    * También para estados locales dentro de un composable.
+    * Y si no, requerimos compartir el estado entre pantallas
+    * */
+}
+
+@Composable
+fun RememberSaveableExample() {
+    /* rememberSaveable: permitir que el Estado persista a las recomposiciones, también a las
+    rotaciones de pantalla y también a los cambios de ciclo de vida que tenga esta actividad.*/
+    var myName by rememberSaveable { mutableStateOf("") } // -> Estado de tipo string
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "Ingrese su nombre y luego gire su pantalla",
+            style = MaterialTheme.typography.titleMedium
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = myName,
+            onValueChange = {myName = it},
+            label = {Text(text = "Ingresa tu nombre")},
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(
+            onClick = {myName = ""}
+        ) {
+            Text(text = "Borrar nombre")
+        }
+    }
+}
+
+// == State Hoisting - Elevación de estado ==
+@Composable
+fun MyScreen() { // Componente PADRE
+    var text by rememberSaveable { mutableStateOf("") }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Componente HIJO
+        MyOutlinedTextField(text = text, onTextChange = {text = it})
+    }
+}
+@Composable
+fun MyOutlinedTextField(text : String, onTextChange : (String) -> Unit){
+    OutlinedTextField(
+        value = text,
+        onValueChange = onTextChange,
+        label = {Text(text = "Escribe algo")},
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+@Composable
+fun MyScreen2() {
+    var isChecked by rememberSaveable { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(text = "Modo oscuro: ${if (isChecked) "Activado" else "Desactivado"}")
+        Spacer(modifier = Modifier.height(8.dp))
+        MySwitch(
+            checked = isChecked, // Estado true / false
+            onCheckedChanged = {isChecked = it} // Funcion para actualizar el estado
+        )
+    }
+    /*
+    Como podemos visualizar como el estado está inicializado en false, pues el texto nos muestra desactivado,
+    ya que el valor de ese cheque antes de pasárselo al hijo es false.
+    Ahora el flujo es el mismo.
+    El padre le pasa al hijo como argumento, el estado actual que es falso y la función que nos permitirá
+    actualizar ese estado por si requerimos cambiarlo a true, entonces vamos a presionarlo.
+
+    De esa manera el switch recibe un nuevo estado y en base a ello realiza una nueva recomposición.
+    * */
+}
+@Composable
+fun MySwitch(checked: Boolean, onCheckedChanged: (Boolean) -> Unit) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChanged,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = MaterialTheme.colorScheme.primary, // Activado
+            uncheckedThumbColor = MaterialTheme.colorScheme.onSurface, // Desactivado
+        )
+    )
+}
+
+// == Derived State ==
+@Composable
+fun CounterScreen() {
+    var count by remember { mutableIntStateOf(0) }
+    // derivando un estado de otros estados sin ser mutable directamente
+    val esPar by remember { derivedStateOf { count % 2 == 0 } }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(text = "Contador: $count")
+        Text(text = if (esPar) "Es par" else "Es impar")
+        Button(
+            onClick = {count++}
+        ) {
+            Text(text = "Incrementer")
+        }
+    }
+}
+
+@Composable
+fun MyDerivedState() {
+    var text by rememberSaveable { mutableStateOf("") }
+
+    val textColor by remember {
+        // Solo se ejecuta si el estado base cambia
+        derivedStateOf {
+            if (text.length > 10) Color.Red else Color.Blue
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        OutlinedTextField(
+            value = text,
+            onValueChange = {text = it},
+            label = {Text(text="Escribe algo")}
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = "Longitud: ${text.length}",
+            color = textColor,
+            style = MaterialTheme.typography.headlineMedium
+        )
+    }
+}
+
+// == Mutable State List ==
+@Composable
+fun MyMutableStateListOf() {
+    // remember: mantener estados entre recomposiciones
+    val itemsList = remember { mutableStateListOf("Item 1","Item 2","Item 3") }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Button (
+            onClick = {itemsList.add("Item ${itemsList.size + 1}")}
+        ) {
+            Text(text = "Agregar item")
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        LazyColumn {
+            items(itemsList) { item ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    elevation = CardDefaults.cardElevation(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(item, style = MaterialTheme.typography.bodyLarge)
+
+                        IconButton(
+                            onClick = {itemsList.remove(item)}
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = "Eliminar")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+// == ¡¡ Saver !! ==
+// SnapshotStateList: Tipo de dato complejo que queremos guardar y restaurar
+val listSaver = listSaver<SnapshotStateList<String>, String>(
+    save = {it.toList()},
+    restore = {it.toMutableStateList()}
+)
+
+@Composable
+fun MyMutableStateListOfSaver() {
+    val itemsList = rememberSaveable(saver = listSaver) {
+        mutableStateListOf("Item 1","Item 2","Item 3")
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Button (
+            onClick = {itemsList.add("Item ${itemsList.size + 1}")}
+        ) {
+            Text(text = "Agregar item")
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        LazyColumn {
+            items(itemsList) { item ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    elevation = CardDefaults.cardElevation(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(item, style = MaterialTheme.typography.bodyLarge)
+
+                        IconButton(
+                            onClick = {itemsList.remove(item)}
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = "Eliminar")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+// == Mutable State Map ==
+@Composable
+fun UserListScreen() {
+    val users = remember {
+        mutableStateMapOf(
+            1 to "Manuel",
+            2 to "Alvaro",
+            3 to "Mia"
+        )
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(16.dp)
+    ) {
+        Button(
+            onClick = {
+                // Encontrar el ID maximo al actual
+                val newId = (users.keys.maxOrNull() ?: 0)+1
+                users[newId] = "Usuario $newId"
+            }
+        ) {
+            Text(text = "Agregar usuario")
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        // Convertir el mapa en una lista para poder realizar el recorrido
+        LazyColumn {
+            items(users.toList()) { (id, name) ->
+                UserItem(id = id, name = name, onDelete = {users.remove(id)})
+            }
+        }
+    }
+}
+// Función para poder recibir como parámetros lo que envió el componente anterior.
+@Composable
+fun UserItem(id: Int, name: String, onDelete: ()->Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column{
+                Text(text = "ID: $id", style = MaterialTheme.typography.bodyLarge)
+                Text(text = name, style = MaterialTheme.typography.bodyMedium)
+            }
+            IconButton(
+                onClick = onDelete
+            ) {
+                Icon(Icons.Default.Delete, contentDescription = "Eliminar")
+            }
+        }
+    }
+}
+// ==== XXXXX ====
+
 // ==== CARDS ====
 // == CARD ==
 @Composable
