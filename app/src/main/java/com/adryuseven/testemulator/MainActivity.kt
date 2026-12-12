@@ -56,6 +56,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -70,6 +71,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -86,6 +88,7 @@ import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
 import coil.compose.AsyncImage
 import com.adryuseven.testemulator.ui.theme.TestEmulatorTheme
+import java.util.UUID
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -112,11 +115,149 @@ class MainActivity : ComponentActivity() {
                 //MyDerivedState()
                 //MyMutableStateListOf()
                 //MyMutableStateListOfSaver()
-                UserListScreen()
+                //UserListScreen()
+
+                // ==== RECOMPOSICION ====
+                //RecompositionExample()
+                //CounterCicloDeVida()
+                ListaDeTareasScreen()
             }
         }
     }
 }
+// ==== CICLO DE VIDA Y RECOMPOSICION ====
+
+// == Recomposicion ==
+@Composable
+fun RecompositionExample() {
+    var isClicked by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = if (isClicked) "Botón Presionado" else "Presione el botón",
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(
+            onClick = {isClicked =! isClicked},
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (isClicked) Color.Red else Color.Blue
+            )
+        ) {
+            Text(text = if (isClicked) "Revertir" else "Presionar")
+        }
+    }
+}
+// == Ciclo de vida ==
+@Composable
+fun CounterCicloDeVida() {
+    var count by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        println("Compose inicializado por primera vez")
+    }
+    println("La pantalla se está recomponiendo")
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = "Contador: $count",
+            fontSize = 24.sp
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(
+            onClick = { count++ }
+        ) {
+            Text(text = "Incrementar")
+        }
+    }
+}
+// == Claves en recomposicion ==
+
+// Crear un modelo para tareas
+data class Tarea (val id: String, val descripcion: String)
+// Funcion de la lista inicial
+fun listaInicialDeTareas(): List<Tarea> {
+    // Generar de forma predeterminada
+    return listOf( // -> lista almacenada
+        Tarea(id = UUID.randomUUID().toString(), descripcion = "Trabajar en Consigue Ventas :)"),
+        Tarea(id = UUID.randomUUID().toString(), descripcion = "Terminar Fajas Sophia"),
+        Tarea(id = UUID.randomUUID().toString(), descripcion = "Diseñar GiBravo"),
+    )
+}
+// Visualizar el funcionamiento de las claves en recomposicion con Composable
+@Composable
+fun ListaDeTareasScreen() {
+    // Envolver lista inmutable a un estado mutable
+    var tareas by remember { mutableStateOf(listaInicialDeTareas()) }
+    // UI
+    Column(
+        modifier = Modifier.fillMaxSize().padding(16.dp)
+    ) {
+        Button(
+            onClick = { // Agregar nueva tarea
+                tareas = tareas + Tarea(
+                    id = UUID.randomUUID().toString(),
+                    descripcion = "Nueva Tarea"
+                )
+            },
+            modifier = Modifier.fillMaxWidth() // Para que el boton se visualice
+        ) {
+            Text(text = "Agregar Tarea")
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // items es la encargada de recorrer todas las tareas con su propio id
+            items(tareas, key = {it.id}){ tarea ->
+                TareaItem(
+                    tarea = tarea, // cada elemento de la lista
+                    onDelete = { tareaDelete -> // callback para eliminar
+                        tareas = tareas.filter { it.id != tareaDelete.id }
+                    }
+                )
+            }
+        }
+    }
+}
+@Composable
+fun TareaItem(tarea: Tarea, onDelete: (Tarea) -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxSize().padding(4.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = tarea.descripcion,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(
+                onClick = {onDelete(tarea)}
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = "Eliminar tarea"
+                )
+            }
+        }
+    }
+}
+// ==== XXXXX ====
 
 // ==== STATE MANAGEMENT ====
 @Composable
